@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order Master</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f4f4;margin:20px}
+.container{max-width:1000px;margin:auto;background:#fff;padding:20px;border-radius:8px}
+h2{text-align:center}
+.row{display:grid;grid-template-columns:2fr 2fr 2fr 2fr 1fr auto;gap:8px;margin-bottom:10px}
+input,select,button{padding:8px}
+button{cursor:pointer}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>ORDER MASTER</h2>
+<label>Shop Name</label>
+<input id="shop" style="width:100%;margin-bottom:15px">
+<div id="rows"></div>
+<button onclick="addRow()">+ Add Product</button>
+<button onclick="sendWA()">Send WhatsApp</button>
+</div>
+
+<script>
+const CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vQLAtA7ZckgP9_-x_7pgr_LLPsWBPcpF8MYLSvgre8dzuHoeB_vFqYrJbGidj1o5LJSofULr0zYXgZM/pub?gid=0&single=true&output=csv";
+let data=[];
+
+fetch(CSV_URL).then(r=>r.text()).then(t=>{
+ const lines=t.trim().split(/\r?\n/);
+ const h=lines.shift().split(",");
+ data=lines.map(l=>{
+   const c=l.split(",");
+   let o={};h.forEach((k,i)=>o[k.trim()]=c[i]?c[i].trim():"");return o;
+ });
+ addRow();
+});
+
+function uniq(a){return [...new Set(a)]}
+
+function addRow(){
+ const d=document.createElement("div");
+ d.className="row";
+ d.innerHTML=`
+ <select class="spu"><option>Select SPU</option></select>
+ <select class="color"><option>Select Color</option></select>
+ <select class="sku"><option>Select SKU</option></select>
+ <input class="imei" placeholder="IMEI/SN" readonly>
+ <input class="qty" type="number" min="1" value="1">
+ <button onclick="this.parentElement.remove()">X</button>`;
+ document.getElementById("rows").appendChild(d);
+
+ const spu=d.querySelector(".spu"),color=d.querySelector(".color"),sku=d.querySelector(".sku"),imei=d.querySelector(".imei");
+ uniq(data.map(x=>x["SPU Name"])).forEach(v=>spu.add(new Option(v,v)));
+
+ spu.onchange=()=>{
+   color.innerHTML="<option>Select Color</option>";
+   sku.innerHTML="<option>Select SKU</option>";
+   imei.value="";
+   uniq(data.filter(x=>x["SPU Name"]==spu.value).map(x=>x["Color"])).forEach(v=>color.add(new Option(v,v)));
+ };
+ color.onchange=()=>{
+   sku.innerHTML="<option>Select SKU</option>";
+   imei.value="";
+   uniq(data.filter(x=>x["SPU Name"]==spu.value&&x["Color"]==color.value).map(x=>x["SKU Spec"])).forEach(v=>sku.add(new Option(v,v)));
+ };
+ sku.onchange=()=>{
+   let r=data.find(x=>x["SPU Name"]==spu.value&&x["Color"]==color.value&&x["SKU Spec"]==sku.value);
+   if(r) imei.value=r["IMEI/SN"];
+ };
+}
+
+function sendWA(){
+ let msg="ORDER MASTER%0AShop Name: "+encodeURIComponent(document.getElementById("shop").value)+"%0A";
+ document.querySelectorAll(".row").forEach((r,i)=>{
+  msg+=`%0A${i+1}. SPU: ${encodeURIComponent(r.querySelector(".spu").value)}%0AColor: ${encodeURIComponent(r.querySelector(".color").value)}%0ASKU: ${encodeURIComponent(r.querySelector(".sku").value)}%0AIMEI: ${encodeURIComponent(r.querySelector(".imei").value)}%0AQty: ${encodeURIComponent(r.querySelector(".qty").value)}%0A`;
+ });
+ window.open("https://wa.me/916378587991?text="+msg,"_blank");
+}
+</script>
+</body>
+</html>
